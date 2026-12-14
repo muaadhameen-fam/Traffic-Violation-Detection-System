@@ -1,0 +1,37 @@
+# Python & virtual environment
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Large local datasets, raw videos, and generated run outputs
+data/
+outputs/
+runs/
+*.zip
+*.MOV
+*.mov
+*.mp4
+
+# Keep small reference metadata (optional: uncomment to ignore)
+# drive_ref/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+
+# YOLO model weights
+*.pt
+*.pth
+*.onnx
+*.engine
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Private project evidence and local records
+drive_ref/

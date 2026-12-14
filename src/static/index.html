@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Traffic Light & Stopline Violation Detection System</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --panel: #161b22;
+      --panel-2: #1f2630;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #58a6ff;
+      --red: #ff3b30;
+      --yellow: #ffcc00;
+      --green: #30d158;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      padding: 16px 28px;
+      border-bottom: 1px solid var(--border);
+      background: var(--panel);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    header h1 { margin: 0; font-size: 1.25rem; font-weight: 600; }
+    header p { margin: 2px 0 0; font-size: 0.85rem; color: var(--muted); }
+    .tabs { display: flex; gap: 8px; }
+    .tab-btn {
+      padding: 8px 16px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--panel-2);
+      color: var(--text);
+      cursor: pointer;
+      font-weight: 500;
+    }
+    .tab-btn.active {
+      background: var(--accent);
+      color: #09111a;
+      border-color: var(--accent);
+    }
+    main { max-width: 1440px; margin: 20px auto; padding: 0 20px 48px; }
+    .hidden { display: none !important; }
+    .grid-2 { display: grid; grid-template-columns: 1.25fr 1fr; gap: 20px; }
+    .player-grid { display: grid; grid-template-columns: 1.5fr 1fr; gap: 20px; align-items: start; }
+    @media (max-width: 980px) {
+      .grid-2, .player-grid { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 20px;
+    }
+    .card h2 { margin: 0 0 12px; font-size: 1.05rem; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .sim-box {
+      margin-top: 12px;
+      padding: 12px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .sim-box h3 { margin: 0 0 8px; font-size: 0.88rem; color: var(--accent); }
+    label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 4px; }
+    select, input[type="number"], input[type="text"] {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.9rem;
+    }
+    .btn {
+      padding: 8px 13px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      cursor: pointer;
+      font-size: 0.86rem;
+      font-weight: 500;
+      text-decoration: none;
+      display: inline-block;
+    }
+    .btn:hover { border-color: var(--accent); }
+    .btn-primary {
+      background: var(--accent);
+      color: #06121e;
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+    .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .canvas-wrap {
+      background: #06080c;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 320px;
+    }
+    canvas { max-width: 100%; max-height: 560px; cursor: crosshair; display: block; }
+    .hint { font-size: 0.82rem; color: var(--muted); margin-top: 8px; }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .kpi {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .kpi .val { font-size: 1.65rem; font-weight: 700; }
+    .kpi .lbl { font-size: 0.8rem; color: var(--muted); }
+    .kpi.red .val { color: #ff6b63; }
+    .kpi.green .val { color: #56d364; }
+    .progress-outer {
+      height: 10px;
+      background: var(--bg);
+      border-radius: 99px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      margin-top: 12px;
+    }
+    .progress-inner {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #58a6ff, #3fb950);
+      transition: width 0.2s ease;
+    }
+    /* Video & Simulated Traffic Light Console */
+    video#resultVideo {
+      width: 100%;
+      max-height: 580px;
+      border-radius: 10px;
+      background: #05070a;
+      border: 1px solid var(--border);
+      display: block;
+    }
+    .tl-console {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+    .tl-housing {
+      background: linear-gradient(180deg, #1b2028, #10141a);
+      border: 3px solid #3c4452;
+      border-radius: 24px;
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+    }
+    .lamp {
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      border: 2px solid #2b313b;
+      transition: all 0.08s ease;
+    }
+    .lamp.red-off { background: radial-gradient(circle at 35% 35%, #4a1515, #1f0808); }
+    .lamp.yellow-off { background: radial-gradient(circle at 35% 35%, #473a10, #1f1905); }
+    .lamp.green-off { background: radial-gradient(circle at 35% 35%, #12421e, #071c0c); }
+    .lamp.red-on {
+      background: radial-gradient(circle at 35% 35%, #ff9b95, #ff3b30 60%, #b80f0a);
+      box-shadow: 0 0 28px 8px rgba(255, 59, 48, 0.65);
+      border-color: #ffb3ae;
+    }
+    .lamp.yellow-on {
+      background: radial-gradient(circle at 35% 35%, #fff2a6, #ffcc00 60%, #b58900);
+      box-shadow: 0 0 28px 8px rgba(255, 204, 0, 0.6);
+      border-color: #ffe885;
+    }
+    .lamp.green-on {
+      background: radial-gradient(circle at 35% 35%, #a8ffbd, #30d158 60%, #148030);
+      box-shadow: 0 0 28px 8px rgba(48, 209, 88, 0.6);
+      border-color: #a8ffbd;
+    }
+    .ms-clock {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 1.65rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #f0f6fc;
+    }
+    .ms-sub {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .phase-bar-outer {
+      width: 100%;
+      height: 8px;
+      background: var(--bg);
+      border-radius: 99px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .phase-bar-inner { height: 100%; width: 0%; transition: width 0.05s linear; }
+    .live-alert {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      text-align: center;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--muted);
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .live-alert.viol {
+      background: rgba(255, 59, 48, 0.2);
+      border-color: #ff3b30;
+      color: #ff9f99;
+      box-shadow: 0 0 18px rgba(255, 59, 48, 0.25);
+    }
+    .live-alert.legal {
+      background: rgba(48, 209, 88, 0.16);
+      border-color: #30d158;
+      color: #7ee787;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td {
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+    th { color: var(--muted); font-weight: 600; }
+    tr.active-row { background: rgba(88, 166, 255, 0.14); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 600;
+    }
+    .badge-red { background: rgba(248, 81, 73, 0.18); color: #ff7b72; border: 1px solid rgba(248,81,73,0.4); }
+    .badge-yellow { background: rgba(210, 153, 34, 0.18); color: #e3b341; border: 1px solid rgba(210,153,34,0.4); }
+    .badge-green { background: rgba(63, 185, 80, 0.18); color: #56d364; border: 1px solid rgba(63,185,80,0.4); }
+    .badge-gray { background: rgba(139, 148, 158, 0.18); color: #c9d1d9; border: 1px solid rgba(139,148,158,0.4); }
+    .gallery {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 14px;
+    }
+    .ev-card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      cursor: pointer;
+    }
+    .ev-card:hover { border-color: var(--accent); }
+    .ev-card img { width: 100%; max-height: 260px; object-fit: contain; background: #05070a; display: block; }
+    .ev-card .meta { padding: 10px; font-size: 0.82rem; }
+    .sample-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .chip {
+      padding: 5px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+    .chip:hover { border-color: var(--accent); }
+    pre {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      overflow: auto;
+      max-height: 360px;
+      font-size: 0.82rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Traffic Light & Stopline Violation Detection</h1>
+      <p>Millisecond Sub-Frame Crossing Detection + Synchronized Simulated Traffic Light + YOLO11 Tracking</p>
+    </div>
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('video')">Video Violation Pipeline</button>
+      <button class="tab-btn" onclick="switchTab('image')">Image & Dataset Inspector</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="tab-video">
+      <div class="grid-2">
+        <div class="card">
+          <h2>1. Stopline Calibration Canvas</h2>
+          <div class="canvas-wrap">
+            <canvas id="calibCanvas"></canvas>
+          </div>
+          <div class="btn-row">
+            <button class="btn" onclick="loadCalibratedLine()">Load Calibrated Line</button>
+            <button class="btn" onclick="autoDetectLine()">Auto-Detect Stopline (YOLO11)</button>
+            <button class="btn" onclick="clearPoints()">Clear & Click 2 Points</button>
+          </div>
+          <p class="hint" id="lineCoordsText">Click two points on the frame to define the stopline.</p>
+        </div>
+
+        <div class="card">
+          <h2>2. Pipeline & Simulated Signal Configuration</h2>
+          <div class="form-grid">
+            <div>
+              <label for="videoSelect">Video Source</label>
+              <select id="videoSelect" onchange="onVideoChanged()"></select>
+            </div>
+            <div>
+              <label for="videoUpload">Or Upload Video (.mp4 / .mov)</label>
+              <input type="file" id="videoUpload" accept="video/*" onchange="uploadVideoFile()" />
+            </div>
+            <div>
+              <label for="vehicleModel">Vehicle Detection Model</label>
+              <select id="vehicleModel"></select>
+            </div>
+            <div>
+              <label for="tlModel">Traffic Light & Stopline Model</label>
+              <select id="tlModel"></select>
+            </div>
+            <div>
+              <label for="directionSelect">Traffic Crossing Direction</label>
+              <select id="directionSelect" onchange="drawCanvas()">
+                <option value="right_to_left">Right to Left</option>
+                <option value="left_to_right">Left to Right</option>
+                <option value="top_to_bottom">Top to Bottom</option>
+                <option value="bottom_to_top">Bottom to Top</option>
+                <option value="any">Any Direction</option>
+              </select>
+            </div>
+            <div>
+              <label for="signalOverride">Traffic Signal Mode</label>
+              <select id="signalOverride" onchange="toggleScheduleBox()">
+                <option value="CYCLE" selected>Simulated Traffic Light Cycle (ms Sync)</option>
+                <option value="RED">Simulated Fixed: RED</option>
+                <option value="YELLOW">Simulated Fixed: YELLOW</option>
+                <option value="GREEN">Simulated Fixed: GREEN</option>
+                <option value="">Auto (YOLO11 + Position Classifier)</option>
+              </select>
+            </div>
+            <div>
+              <label for="vehicleConf">Vehicle Confidence</label>
+              <input type="number" id="vehicleConf" value="0.30" min="0.1" max="0.95" step="0.05" />
+            </div>
+            <div>
+              <label for="frameStride">Frame Stride (1 = Max Precision)</label>
+              <input type="number" id="frameStride" value="1" min="1" max="10" step="1" />
+            </div>
+          </div>
+
+          <div id="scheduleBox" class="sim-box">
+            <h3>Simulated Traffic Light Timing (Milliseconds)</h3>
+            <div class="form-grid">
+              <div>
+                <label for="redMs">RED Duration (ms)</label>
+                <input type="number" id="redMs" value="3200" min="200" step="100" />
+              </div>
+              <div>
+                <label for="greenMs">GREEN Duration (ms)</label>
+                <input type="number" id="greenMs" value="3500" min="200" step="100" />
+              </div>
+              <div>
+                <label for="yellowMs">YELLOW Duration (ms)</label>
+                <input type="number" id="yellowMs" value="1500" min="200" step="100" />
+              </div>
+              <div>
+                <label for="startPhase">Start Phase</label>
+                <select id="startPhase">
+                  <option value="RED" selected>RED</option>
+                  <option value="GREEN">GREEN</option>
+                  <option value="YELLOW">YELLOW</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="btn-row" style="margin-top: 16px;">
+            <button id="runBtn" class="btn btn-primary" onclick="runVideoPipeline()">Run Millisecond Violation Detection</button>
+          </div>
+
+          <div id="progressBox" class="hidden">
+            <div class="progress-outer"><div id="progressBar" class="progress-inner"></div></div>
+            <p class="hint" id="progressText">Starting job...</p>
+          </div>
+        </div>
+      </div>
+
+      <div id="resultsSection" class="hidden">
+        <div class="kpis">
+          <div class="kpi"><div class="val" id="kpiTracks">0</div><div class="lbl">Unique Vehicle Tracks</div></div>
+          <div class="kpi green"><div class="val" id="kpiCrossings">0</div><div class="lbl">Total Stopline Crossings</div></div>
+          <div class="kpi red"><div class="val" id="kpiViolations">0</div><div class="lbl">Red-Light Violations</div></div>
+          <div class="kpi"><div class="val" id="kpiElapsed">0s</div><div class="lbl">Processing Time</div></div>
+        </div>
+
+        <div class="card">
+          <h2>3. Synchronized Video & Live Simulated Traffic Light</h2>
+          <div class="player-grid">
+            <div>
+              <video id="resultVideo" controls playsinline></video>
+              <div class="btn-row" id="downloadLinks"></div>
+            </div>
+            <div class="tl-console">
+              <div style="font-size:0.85rem; color:var(--muted); font-weight:600;">SIMULATED TRAFFIC LIGHT (LIVE SYNC)</div>
+              <div class="tl-housing">
+                <div id="lampRed" class="lamp red-off"></div>
+                <div id="lampYellow" class="lamp yellow-off"></div>
+                <div id="lampGreen" class="lamp green-off"></div>
+              </div>
+              <div style="text-align:center;">
+                <div class="ms-clock" id="msClock">00:00.000</div>
+                <div class="ms-sub" id="msExact">0 ms | Phase: —</div>
+              </div>
+              <div class="phase-bar-outer"><div id="phaseBar" class="phase-bar-inner"></div></div>
+              <div id="liveAlert" class="live-alert">Play video to monitor millisecond crossings...</div>
+              <div id="timelineChips" class="sample-chips" style="justify-content:center;"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>4. Millisecond Crossing & Violation Events</h2>
+          <div style="overflow-x: auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Event</th>
+                  <th>Track ID</th>
+                  <th>Vehicle Class</th>
+                  <th>Timecode (ms)</th>
+                  <th>Sub-Frame α</th>
+                  <th>Signal</th>
+                  <th>Status</th>
+                  <th>Speed (px/s)</th>
+                  <th>Seek</th>
+                </tr>
+              </thead>
+              <tbody id="eventsTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>5. Violation Evidence Snapshots</h2>
+          <div id="contactSheetWrap" style="margin-bottom: 14px;"></div>
+          <div id="evidenceGallery" class="gallery"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-image" class="hidden">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Dataset Inventory & Sample Test Images</h2>
+          <div id="datasetsSummary"></div>
+          <hr style="border-color: var(--border); margin: 14px 0;" />
+          <label for="imgUpload">Or Upload Any Image for Instant Detection</label>
+          <input type="file" id="imgUpload" accept="image/*" onchange="uploadAndDetectImage()" />
+        </div>
+        <div class="card">
+          <h2>Detection Preview</h2>
+          <div class="canvas-wrap" style="min-height: 260px;">
+            <img id="imgResultPreview" style="max-width:100%; max-height:460px; display:none;" />
+            <span id="imgPlaceholder" class="hint">Select a dataset sample or upload an image.</span>
+          </div>
+          <h3 style="font-size:0.9rem; margin: 12px 0 6px;">Detection Output (JSON)</h3>
+          <pre id="imgResultJson">{}</pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let ASSETS = { models: [], videos: [], datasets: [] };
+    let frameImg = null;
+    let points = [];
+    let currentJobId = null;
+    let currentSummary = null;
+    let syncRafId = null;
+
+    function switchTab(tab) {
+      document.getElementById('tab-video').classList.toggle('hidden', tab !== 'video');
+      document.getElementById('tab-image').classList.toggle('hidden', tab !== 'image');
+      document.querySelectorAll('.tab-btn').forEach((b, idx) => {
+        b.classList.toggle('active', (tab === 'video' && idx === 0) || (tab === 'image' && idx === 1));
+      });
+    }
+
+    function toggleScheduleBox() {
+      const mode = document.getElementById('signalOverride').value;
+      document.getElementById('scheduleBox').classList.toggle('hidden', mode !== 'CYCLE');
+    }
+
+    async function init() {
+      const res = await fetch('/api/assets');
+      ASSETS = await res.json();
+
+      const vidSel = document.getElementById('videoSelect');
+      vidSel.innerHTML = ASSETS.videos.map(v => `<option value="${v.name}">${v.name} (${v.width}x${v.height}, ${v.frames} frames)</option>`).join('');
+
+      const vehSel = document.getElementById('vehicleModel');
+      const tlSel = document.getElementById('tlModel');
+      vehSel.innerHTML = ASSETS.models.map(m => `<option value="${m}" ${m.includes('three_wheeler') ? 'selected' : ''}>${m}</option>`).join('');
+      tlSel.innerHTML = ASSETS.models.map(m => `<option value="${m}" ${m.includes('red_light') ? 'selected' : ''}>${m}</option>`).join('');
+
+      toggleScheduleBox();
+      await onVideoChanged();
+      renderDatasets();
+    }
+
+    async function onVideoChanged() {
+      const name = document.getElementById('videoSelect').value;
+      if (!name) return;
+      const vidMeta = ASSETS.videos.find(v => v.name === name);
+      if (vidMeta && vidMeta.calibration) {
+        points = vidMeta.calibration.stop_line.map(p => [...p]);
+        document.getElementById('directionSelect').value = vidMeta.calibration.direction || 'right_to_left';
+      } else {
+        points = [];
+      }
+
+      const img = new Image();
+      img.onload = () => { frameImg = img; drawCanvas(); };
+      img.src = `/api/videos/${encodeURIComponent(name)}/frame?t=${Date.now()}`;
+    }
+
+    function drawCanvas() {
+      const canvas = document.getElementById('calibCanvas');
+      const ctx = canvas.getContext('2d');
+      if (!frameImg) return;
+      canvas.width = frameImg.naturalWidth;
+      canvas.height = frameImg.naturalHeight;
+      ctx.drawImage(frameImg, 0, 0);
+
+      const thick = Math.max(4, Math.round(Math.min(canvas.width, canvas.height) / 300));
+      points.forEach((pt, idx) => {
+        ctx.fillStyle = idx === 0 ? '#58a6ff' : '#3fb950';
+        ctx.beginPath();
+        ctx.arc(pt[0], pt[1], thick * 2, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      if (points.length === 2) {
+        ctx.strokeStyle = '#ff3b30';
+        ctx.lineWidth = thick + 2;
+        ctx.beginPath();
+        ctx.moveTo(points[0][0], points[0][1]);
+        ctx.lineTo(points[1][0], points[1][1]);
+        ctx.stroke();
+        document.getElementById('lineCoordsText').textContent =
+          `Stopline: P1=(${Math.round(points[0][0])}, ${Math.round(points[0][1])}) -> P2=(${Math.round(points[1][0])}, ${Math.round(points[1][1])})`;
+      } else {
+        document.getElementById('lineCoordsText').textContent =
+          points.length === 1
+            ? `P1=(${Math.round(points[0][0])}, ${Math.round(points[0][1])}) set — click second point.`
+            : 'Click two points on the frame (or use Load Calibrated / Auto-Detect).';
+      }
+    }
+
+    document.getElementById('calibCanvas').addEventListener('click', (e) => {
+      if (!frameImg) return;
+      const canvas = e.target;
+      const rect = canvas.getBoundingClientRect();
+      const x = ((e.clientX - rect.left) / rect.width) * canvas.width;
+      const y = ((e.clientY - rect.top) / rect.height) * canvas.height;
+      if (points.length >= 2) points = [];
+      points.push([x, y]);
+      drawCanvas();
+    });
+
+    function clearPoints() { points = []; drawCanvas(); }
+
+    function loadCalibratedLine() {
+      const name = document.getElementById('videoSelect').value;
+      const vidMeta = ASSETS.videos.find(v => v.name === name);
+      if (vidMeta && vidMeta.calibration) {
+        points = vidMeta.calibration.stop_line.map(p => [...p]);
+        document.getElementById('directionSelect').value = vidMeta.calibration.direction;
+        drawCanvas();
+      } else {
+        alert('No saved calibration entry found for ' + name);
+      }
+    }
+
+    async function autoDetectLine() {
+      const name = document.getElementById('videoSelect').value;
+      const tlModel = document.getElementById('tlModel').value;
+      const res = await fetch('/api/auto-stopline', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ video_name: name, tl_model: tlModel }),
+      });
+      const data = await res.json();
+      if (data.detected) { points = data.stop_line; drawCanvas(); }
+      else { alert(data.message || 'Could not auto-detect stop line on frame 0.'); }
+    }
+
+    async function uploadVideoFile() {
+      const input = document.getElementById('videoUpload');
+      if (!input.files.length) return;
+      const fd = new FormData();
+      fd.append('file', input.files[0]);
+      const res = await fetch('/api/upload/video', { method: 'POST', body: fd });
+      const data = await res.json();
+      await init();
+      document.getElementById('videoSelect').value = data.name;
+      await onVideoChanged();
+    }
+
+    async function runVideoPipeline() {
+      const btn = document.getElementById('runBtn');
+      btn.disabled = true;
+      document.getElementById('progressBox').classList.remove('hidden');
+      document.getElementById('resultsSection').classList.add('hidden');
+      document.getElementById('progressBar').style.width = '5%';
+      document.getElementById('progressText').textContent = 'Submitting detection job...';
+
+      const payload = {
+        video_name: document.getElementById('videoSelect').value,
+        vehicle_model: document.getElementById('vehicleModel').value,
+        tl_model: document.getElementById('tlModel').value,
+        p1: points.length === 2 ? points[0] : null,
+        p2: points.length === 2 ? points[1] : null,
+        direction: document.getElementById('directionSelect').value,
+        signal_override: document.getElementById('signalOverride').value || null,
+        red_ms: parseInt(document.getElementById('redMs').value, 10) || 3200,
+        green_ms: parseInt(document.getElementById('greenMs').value, 10) || 3500,
+        yellow_ms: parseInt(document.getElementById('yellowMs').value, 10) || 1500,
+        start_phase: document.getElementById('startPhase').value,
+        vehicle_conf: parseFloat(document.getElementById('vehicleConf').value),
+        frame_stride: parseInt(document.getElementById('frameStride').value, 10) || 1,
+      };
+
+      const res = await fetch('/api/detect/video', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const job = await res.json();
+      currentJobId = job.job_id;
+      pollJob(currentJobId);
+    }
+
+    async function pollJob(jobId) {
+      const res = await fetch(`/api/jobs/${jobId}`);
+      const job = await res.json();
+      document.getElementById('progressBar').style.width = `${job.progress}%`;
+      document.getElementById('progressText').textContent =
+        `Status: ${job.status} — Frame ${job.current_frame} / ${job.total_frames} (${job.progress}%)`;
+
+      if (job.status === 'running') {
+        setTimeout(() => pollJob(jobId), 700);
+        return;
+      }
+      document.getElementById('runBtn').disabled = false;
+      if (job.status === 'failed') { alert('Job failed: ' + job.error); return; }
+      renderResults(jobId, job.summary);
+    }
+
+    function formatMsClock(ms) {
+      const clamped = Math.max(0, ms);
+      const totalSec = Math.floor(clamped / 1000);
+      const remMs = Math.floor(clamped % 1000);
+      const mins = Math.floor(totalSec / 60);
+      const secs = totalSec % 60;
+      return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}.${String(remMs).padStart(3, '0')}`;
+    }
+
+    function computeSimulatedSignalAtMs(ms, summary) {
+      const ov = (summary.signal_override || '').toUpperCase();
+      if (ov === 'RED' || ov === 'YELLOW' || ov === 'GREEN') {
+        return { state: ov, remainingMs: null, pct: 100 };
+      }
+      if (ov === 'CYCLE' && summary.signal_schedule) {
+        const sc = summary.signal_schedule;
+        const base = [
+          { state: 'RED', dur: sc.red_ms },
+          { state: 'GREEN', dur: sc.green_ms },
+          { state: 'YELLOW', dur: sc.yellow_ms },
+        ];
+        let ordered = base;
+        if (sc.start_phase === 'GREEN') ordered = [base[1], base[2], base[0]];
+        else if (sc.start_phase === 'YELLOW') ordered = [base[2], base[0], base[1]];
+        const total = ordered.reduce((a, b) => a + b.dur, 0);
+        const pos = ms % total;
+        let acc = 0;
+        for (const ph of ordered) {
+          if (pos < acc + ph.dur) {
+            const elapsed = pos - acc;
+            return {
+              state: ph.state,
+              remainingMs: Math.max(0, ph.dur - elapsed),
+              pct: Math.min(100, (elapsed / ph.dur) * 100),
+            };
+          }
+          acc += ph.dur;
+        }
+      }
+      const dist = summary.signal_frame_distribution || {};
+      const topState = Object.keys(dist)[0] || 'UNKNOWN';
+      return { state: topState, remainingMs: null, pct: 100 };
+    }
+
+    function setLampState(state) {
+      document.getElementById('lampRed').className = 'lamp ' + (state === 'RED' ? 'red-on' : 'red-off');
+      document.getElementById('lampYellow').className = 'lamp ' + (state === 'YELLOW' ? 'yellow-on' : 'yellow-off');
+      document.getElementById('lampGreen').className = 'lamp ' + (state === 'GREEN' ? 'green-on' : 'green-off');
+    }
+
+    function updateLiveSync() {
+      const video = document.getElementById('resultVideo');
+      if (!currentSummary || !video) return;
+      const ms = (video.currentTime || 0) * 1000.0;
+      const sig = computeSimulatedSignalAtMs(ms, currentSummary);
+      setLampState(sig.state);
+
+      document.getElementById('msClock').textContent = formatMsClock(ms);
+      const remTxt = sig.remainingMs !== null ? `${Math.round(sig.remainingMs)} ms remaining` : 'fixed / auto';
+      document.getElementById('msExact').textContent = `${Math.round(ms)} ms | Phase: ${sig.state} (${remTxt})`;
+
+      const bar = document.getElementById('phaseBar');
+      bar.style.width = `${sig.pct}%`;
+      bar.style.background = sig.state === 'RED' ? '#ff3b30' : (sig.state === 'YELLOW' ? '#ffcc00' : '#30d158');
+
+      // Highlight active event near current millisecond (+- 550 ms)
+      let activeEv = null;
+      for (const ev of currentSummary.events) {
+        if (Math.abs(ms - ev.timestamp_ms) <= 550) {
+          activeEv = ev;
+        }
+      }
+      const alertBox = document.getElementById('liveAlert');
+      if (activeEv) {
+        if (activeEv.is_violation) {
+          alertBox.className = 'live-alert viol';
+          alertBox.textContent = `VIOLATION! Track #${activeEv.track_id} (${activeEv.vehicle_class}) @ ${activeEv.timecode} (${activeEv.timestamp_ms} ms)`;
+        } else {
+          alertBox.className = 'live-alert legal';
+          alertBox.textContent = `LEGAL CROSSING: Track #${activeEv.track_id} (${activeEv.vehicle_class}) @ ${activeEv.timecode} (${activeEv.signal_state})`;
+        }
+      } else {
+        alertBox.className = 'live-alert';
+        alertBox.textContent = 'Monitoring stopline at millisecond resolution...';
+      }
+
+      document.querySelectorAll('#eventsTableBody tr').forEach(tr => {
+        const evMs = parseFloat(tr.dataset.ms || '-99999');
+        tr.classList.toggle('active-row', Math.abs(ms - evMs) <= 550);
+      });
+
+      syncRafId = requestAnimationFrame(updateLiveSync);
+    }
+
+    function seekToMs(ms) {
+      const video = document.getElementById('resultVideo');
+      if (!video) return;
+      video.currentTime = Math.max(0, ms / 1000.0);
+      updateLiveSync();
+    }
+
+    function statusBadge(ev) {
+      if (ev.is_violation) return `<span class="badge badge-red">${ev.violation_status}</span>`;
+      if (ev.signal_state === 'YELLOW') return `<span class="badge badge-yellow">${ev.violation_status}</span>`;
+      if (ev.signal_state === 'GREEN') return `<span class="badge badge-green">${ev.violation_status}</span>`;
+      return `<span class="badge badge-gray">${ev.violation_status}</span>`;
+    }
+
+    function renderResults(jobId, s) {
+      currentSummary = s;
+      document.getElementById('resultsSection').classList.remove('hidden');
+      document.getElementById('kpiTracks').textContent = s.total_unique_tracks;
+      document.getElementById('kpiCrossings').textContent = s.total_crossings;
+      document.getElementById('kpiViolations').textContent = s.total_violations;
+      document.getElementById('kpiElapsed').textContent = `${s.elapsed_seconds}s`;
+
+      const links = [];
+      const videoEl = document.getElementById('resultVideo');
+      if (s.outputs.annotated_video) {
+        const vName = s.outputs.annotated_video.split(/[\\/]/).pop();
+        const vUrl = `/api/jobs/${jobId}/files/${encodeURIComponent(vName)}?t=${Date.now()}`;
+        videoEl.src = vUrl;
+        videoEl.load();
+        links.push(`<a class="btn btn-primary" href="${vUrl}" download>Download Annotated H.264 MP4</a>`);
+      }
+      links.push(`<a class="btn" href="/api/jobs/${jobId}/files/violations.csv" download>Download Violations CSV</a>`);
+      links.push(`<a class="btn" href="/api/jobs/${jobId}/files/crossings.csv" download>Download All Crossings CSV</a>`);
+      links.push(`<a class="btn" href="/api/jobs/${jobId}/files/summary.json" target="_blank">View Summary JSON</a>`);
+      document.getElementById('downloadLinks').innerHTML = links.join('');
+
+      // Timeline quick-jump chips
+      document.getElementById('timelineChips').innerHTML = s.events.map(ev =>
+        `<button class="chip" style="border-color:${ev.is_violation ? '#ff3b30' : '#30d158'}" onclick="seekToMs(${ev.timestamp_ms})">#${ev.event_id} ${ev.vehicle_class} @ ${ev.timecode}</button>`
+      ).join('');
+
+      const tbody = document.getElementById('eventsTableBody');
+      if (!s.events.length) {
+        tbody.innerHTML = '<tr><td colspan="9" style="color:var(--muted);">No stopline crossings detected. Try adjusting the stopline position or traffic direction.</td></tr>';
+      } else {
+        tbody.innerHTML = s.events.map(ev => `
+          <tr data-ms="${ev.timestamp_ms}">
+            <td>#${ev.event_id}</td>
+            <td>Track ${ev.track_id}</td>
+            <td><strong>${ev.vehicle_class}</strong> (${ev.vehicle_label})</td>
+            <td class="mono"><strong>${ev.timecode}</strong><br><span style="color:var(--muted);font-size:0.78rem;">${ev.timestamp_ms} ms</span></td>
+            <td class="mono">${ev.subframe_alpha}</td>
+            <td>${ev.signal_state}</td>
+            <td>${statusBadge(ev)}</td>
+            <td class="mono">${ev.speed_px_per_sec}</td>
+            <td><button class="btn" onclick="seekToMs(${ev.timestamp_ms})">Jump</button></td>
+          </tr>
+        `).join('');
+      }
+
+      const csWrap = document.getElementById('contactSheetWrap');
+      if (s.outputs.contact_sheet) {
+        csWrap.innerHTML = `<h3>Violation Contact Sheet</h3><img src="/api/jobs/${jobId}/files/evidence/violation_contact_sheet.jpg" style="max-width:100%; border-radius:8px; border:1px solid var(--border);" />`;
+      } else {
+        csWrap.innerHTML = '';
+      }
+
+      const gal = document.getElementById('evidenceGallery');
+      gal.innerHTML = s.events.filter(e => e.evidence_image).map(ev => `
+        <div class="ev-card" onclick="seekToMs(${ev.timestamp_ms})">
+          <img src="/api/jobs/${jobId}/files/evidence/${encodeURIComponent(ev.evidence_image)}" />
+          <div class="meta">
+            <div><strong>#${ev.event_id} Track ${ev.track_id} — ${ev.vehicle_class}</strong></div>
+            <div class="mono">${ev.timecode} (${ev.timestamp_ms} ms) | ${ev.signal_state}</div>
+            <div style="margin-top:4px;">${statusBadge(ev)}</div>
+          </div>
+        </div>
+      `).join('');
+
+      if (syncRafId) cancelAnimationFrame(syncRafId);
+      updateLiveSync();
+    }
+
+    async function renderDatasets() {
+      const wrap = document.getElementById('datasetsSummary');
+      if (!ASSETS.datasets.length) {
+        wrap.innerHTML = '<p class="hint">No local datasets found.</p>';
+        return;
+      }
+      let html = '';
+      for (const ds of ASSETS.datasets) {
+        const splitHtml = Object.entries(ds.splits).map(([k, v]) =>
+          `<div><strong>${k}</strong>: ${v.images} images</div>`
+        ).join('');
+        html += `
+          <div style="padding:10px; background:var(--panel-2); border:1px solid var(--border); border-radius:8px; margin-bottom:10px;">
+            <div><strong>${ds.dataset}</strong> (${ds.num_classes} classes: ${Object.values(ds.names).join(', ')})</div>
+            <div style="display:flex; gap:16px; font-size:0.82rem; color:var(--muted); margin:4px 0;">${splitHtml}</div>
+            <div class="sample-chips" id="samples-${ds.dataset}">Loading samples...</div>
+          </div>
+        `;
+      }
+      wrap.innerHTML = html;
+
+      for (const ds of ASSETS.datasets) {
+        const split = ds.splits.test ? 'test' : (ds.splits.valid ? 'valid' : 'train');
+        const r = await fetch(`/api/datasets/${encodeURIComponent(ds.dataset)}/samples?split=${split}&limit=8`);
+        const sdata = await r.json();
+        const container = document.getElementById(`samples-${ds.dataset}`);
+        container.innerHTML = sdata.images.map(name =>
+          `<button class="chip" onclick="runDatasetSample('${ds.dataset}', '${split}', '${name}')">${name.slice(0, 22)}</button>`
+        ).join('');
+      }
+    }
+
+    async function runDatasetSample(dataset, split, name) {
+      const veh = document.getElementById('vehicleModel').value;
+      const tl = document.getElementById('tlModel').value;
+      const res = await fetch(`/api/datasets/${encodeURIComponent(dataset)}/samples/${split}/${encodeURIComponent(name)}/detect?vehicle_model=${encodeURIComponent(veh)}&tl_model=${encodeURIComponent(tl)}`, { method: 'POST' });
+      const data = await res.json();
+      showImageResult(data);
+    }
+
+    async function uploadAndDetectImage() {
+      const input = document.getElementById('imgUpload');
+      if (!input.files.length) return;
+      const fd = new FormData();
+      fd.append('file', input.files[0]);
+      const veh = document.getElementById('vehicleModel').value;
+      const tl = document.getElementById('tlModel').value;
+      const res = await fetch(`/api/detect/image?vehicle_model=${encodeURIComponent(veh)}&tl_model=${encodeURIComponent(tl)}`, { method: 'POST', body: fd });
+      const data = await res.json();
+      showImageResult(data);
+    }
+
+    function showImageResult(data) {
+      const imgEl = document.getElementById('imgResultPreview');
+      const ph = document.getElementById('imgPlaceholder');
+      if (data.annotated_image_url) {
+        imgEl.src = data.annotated_image_url + `?t=${Date.now()}`;
+        imgEl.style.display = 'block';
+        ph.style.display = 'none';
+      }
+      document.getElementById('imgResultJson').textContent = JSON.stringify(data, null, 2);
+    }
+
+    init();
+  </script>
+</body>
+</html>
